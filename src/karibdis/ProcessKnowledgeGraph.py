@@ -22,6 +22,8 @@ class ProcessKnowledgeGraph(Graph):
         self.parse(importlib.resources.files('karibdis').joinpath('base_rules.ttl'), format='turtle')
         self.parse(importlib.resources.files('karibdis').joinpath('declare_ontology.ttl'), format='turtle')
 
+        self._initial_triples = set(self)  # Store the initial triples for change tracking
+
         self.query_result_cache = {}
         self.store.dispatcher.subscribe(TripleAddedEvent, self.reset_cache)
         self.store.dispatcher.subscribe(TripleRemovedEvent, self.reset_cache)
@@ -131,3 +133,8 @@ class ProcessKnowledgeGraph(Graph):
             pass
         return self.query_result_cache[query_key_parameterized]
 
+    def changeset(self):
+        changeset_graph = Graph()
+        changeset_graph.namespace_manager = self.namespace_manager
+        changeset_graph += set(self) - self._initial_triples
+        return changeset_graph
