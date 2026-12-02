@@ -187,7 +187,7 @@ log:ProcessValue_SIRSCritTemperature a :SIRSCriterion ;
                     $this :partOf / log:ProcessValue_causative%20pathogen <http://purl.bioontology.org/ontology/SNOMEDCT/115329001> . # MRSA                
                 } AS ?MRSA_risk) # TODO: Proxy for risk
 
-                $this log:ProcessValue_administered%20agent__hypothetical / log:is_antiMRSA true .
+                $this log:ProcessValue_administered%20agent__hypothetical / :covers_MRSA true .
             }
         """ ;
     ] .
@@ -220,13 +220,13 @@ log:ProcessValue_SIRSCritTemperature a :SIRSCriterion ;
                     SELECT (COUNT(distinct ?already_administered_agent) as ?count_already_administered_gram_negative)
                     WHERE {
                         $this :partOf / ^:partOf / log:ProcessValue_administered%20agent ?already_administered_agent .
-                        ?already_administered_agent log:is_gram_negative true .
+                        ?already_administered_agent :covers_gram_negative true .
                     }
                 }
 
                 BIND(?MDR_risk && !?pathogen_known && ?count_already_administered_gram_negative < 2 AS ?shouldbeused)
 
-                $this log:ProcessValue_administered%20agent__hypothetical / log:is_gram_negative true .
+                $this log:ProcessValue_administered%20agent__hypothetical / :covers_gram_negative true .
             }
         """ ;
     ] .

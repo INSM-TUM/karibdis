@@ -19,7 +19,7 @@ CONCEPT_IDS = {
     "Vancomycin": "372735009", #is_antiMRSA true, no gram negative coverage
     "Ceftriaxone": "372670001", #is_antiMRSA fale, is_gram_negative true
     "Clindamycin": "372786004", # :is_antiMRSA true ; # No gram-negative coverage
-    "Piperacillin": "372836004", #is_antiMRSA false, is_gram_negative true
+    "Meropenem": "387540000", #is_antiMRSA false, is_gram_negative true
     "Cefepime": "96048006", #not antimrsa, gram negative
     "Metrodinazole": "372602008", #not antimrsa, not gram negative
     "Anti-fungal": "373219008",

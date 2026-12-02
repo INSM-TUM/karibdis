@@ -30,11 +30,6 @@ snomed:372786004 a owl:Class ;
     rdfs:subClassOf snomed:259274001,
         snomed:419241000 .
 
-snomed:372836004 a owl:Class ;
-    rdfs:label "Piperacillin" ;
-    rdfs:subClassOf snomed:373218000,
-        snomed:373274008 .
-
 snomed:373570003 a owl:Class ;
     rdfs:label "Echinocandin" ;
     rdfs:subClassOf snomed:373219008,
@@ -43,6 +38,11 @@ snomed:373570003 a owl:Class ;
 snomed:387174006 a owl:Class ;
     rdfs:label "Fluconazole" ;
     rdfs:subClassOf snomed:372632000 .
+
+snomed:387540000 a owl:Class ;
+    rdfs:label "Meropenem" ;
+    rdfs:subClassOf snomed:373297006,
+        snomed:396345004 .
 
 snomed:53326005 a owl:Class ;
     rdfs:label "Candida albicans" ;
@@ -137,10 +137,6 @@ snomed:372859005 a owl:Class ;
     rdfs:label "Third generation cephalosporin" ;
     rdfs:subClassOf snomed:764147003 .
 
-snomed:373218000 a owl:Class ;
-    rdfs:label "Antipseudomonal penicillin" ;
-    rdfs:subClassOf snomed:764146007 .
-
 snomed:373235001 a owl:Class ;
     rdfs:label "Nitroimidazole" ;
     rdfs:subClassOf snomed:35098001,
@@ -151,22 +147,13 @@ snomed:373236000 a owl:Class ;
     rdfs:subClassOf snomed:300903003,
         snomed:373219008 .
 
-snomed:373274008 a owl:Class ;
-    rdfs:label "Acylaminopenicillin" ;
-    rdfs:subClassOf snomed:373284009 .
-
-snomed:373284009 a owl:Class ;
-    rdfs:label "Extended spectrum penicillin" ;
-    rdfs:subClassOf snomed:764146007 .
-
 snomed:395959007 a owl:Class ;
     rdfs:label "Fourth generation cephalosporin" ;
     rdfs:subClassOf snomed:764147003 .
 
-snomed:406778007 a owl:Class ;
-    rdfs:label "Beta-lactam" ;
-    rdfs:subClassOf snomed:417422007,
-        snomed:771577000 .
+snomed:396345004 a owl:Class ;
+    rdfs:label "Carbapenem" ;
+    rdfs:subClassOf snomed:406778007 .
 
 snomed:409793007 a owl:Class ;
     rdfs:label "Resistant bacteria" ;
@@ -279,10 +266,14 @@ snomed:70354003 a owl:Class ;
     rdfs:subClassOf snomed:115668003,
         snomed:415664003 .
 
+snomed:710877000 a owl:Class ;
+    rdfs:label "Beta-lactam-resistant bacteria" ;
+    rdfs:subClassOf snomed:409793007 .
+
 snomed:710891006 a owl:Class ;
-    rdfs:label "Methicillin resistant Staphylococcus" ;
-    rdfs:subClassOf snomed:409793007,
-        snomed:65119002 .
+    rdfs:label "Methicillin-resistant Staphylococcus" ;
+    rdfs:subClassOf snomed:65119002,
+        snomed:710877000 .
 
 snomed:735252001 a owl:Class ;
     rdfs:label "Protein and/or protein derivative" ;
@@ -332,6 +323,11 @@ snomed:373297006 a owl:Class ;
     rdfs:subClassOf snomed:406778007,
         snomed:419241000 .
 
+snomed:406778007 a owl:Class ;
+    rdfs:label "Beta-lactam" ;
+    rdfs:subClassOf snomed:417422007,
+        snomed:771577000 .
+
 snomed:410607006 a owl:Class ;
     rdfs:label "Organism" .
 
@@ -347,10 +343,6 @@ snomed:59206002 a owl:Class ;
     rdfs:label "Gram-positive coccus" ;
     rdfs:subClassOf snomed:83045001,
         snomed:8745002 .
-
-snomed:764146007 a owl:Class ;
-    rdfs:label "Penicillin" ;
-    rdfs:subClassOf snomed:373297006 .
 
 snomed:764147003 a owl:Class ;
     rdfs:label "Cephalosporin" ;

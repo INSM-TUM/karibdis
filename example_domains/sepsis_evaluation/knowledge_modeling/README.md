@@ -1,0 +1,5 @@
+This folder contains the necessary files to generate the [antimicrobials_knowledge.ttl](antimicrobials_knowledge.ttl) file that covers the taxonomical knowledge about antimicrobials and pathogens, as well as antibiotic coverages. <br>
+The initial taxonomical knowledge can be generated using the [extract_snomed_hierarchy.py](extract_snomed_hierarchy.py) script, based on pre-defined seed concepts. As this retrieves from the live state of SNOMED, different results may occur in the future. Date of current state: 02.12.2026. <br> 
+The taxonomy can then be extended by first loading it into KARIBDIS using the *Existing Ontology* import, then using the [text_for_coverage_import.txt](text_for_coverage_import.txt) in the *Text* import to derive coverage. The enriched taxonomy can then be retrieved using the *Download Changeset* system action from the respective view. 
+
+As an alternative, this process can be automatically performed using the [knowledge_modeling.py](knowledge_modeling.py) script, though no human validation is possible then.

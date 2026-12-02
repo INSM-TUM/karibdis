@@ -70,7 +70,7 @@ class Experiment:
             for high_res in self.high_results:
                 # test_func(low_res, high_res)
                 for key in keys:
-                    self.test(high_res.get(key, (0, '')) > low_res.get(key, (0, '')))
+                    self.test(high_res.get(key, (0, ''))[0] > low_res.get(key, (0, ''))[0])
 
         low_reasons = ['\n'.join(result.get(key, (0, ''))[1]) for result in self.low_results]
         high_reasons = ['\n'.join(result.get(key, (0, ''))[1]) for result in self.high_results]
@@ -85,7 +85,7 @@ class Experiment:
         for experiment in cls.created_experiments:
             print(experiment.results())
         print(f'Total: {sum(experiment.correct for experiment in cls.created_experiments)} / {sum(experiment.total for experiment in cls.created_experiments)} passed over {sum(len(experiment.low_results) for experiment in cls.created_experiments)}/{sum(len(experiment.high_results) for experiment in cls.created_experiments)} A/B situations')
-
+        cls.created_experiments = []
 
 ### Utils
 class MockDateTime(dt.datetime):

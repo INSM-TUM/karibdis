@@ -1,0 +1,29 @@
+Based on the given table, for every antibiotic present in the system, extract triples with `:covers_MRSA` and `:covers_gram_negative` predicates, antibiotic IRI (snomed:<number>) as subject, and boolean as object.
+
+Here is the table:
+| # of isolates | Organism | Ampicillin | Amp-sulbactam | Cefazolin | Ceftriaxone | Ceftazidime | Cefepime | Ciprofloxacin | Clindamycin | Ertapenem | Gentamicin | Meropenem | Oxacillin | Pip-tazo | Tobramycin | Tetracycline / Doxycycline | Trimeth-sulfa | Vancomycin |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| | **Gram positive organisms** | | | | | | | | | | | | | | | | | |
+| 79 | *Enterococcus sp* | 99 | | | | | | | | | 82* | | | | | | | 99 |
+| 549 | *Staphylococcus aureus* (ALL) | | | 78 | | | | 85 | 84 | 78 | 93* | 78 | 78 | 78 | | 91 | 99 | 100 |
+| 429 | *Staphylococcus aureus* (MSSA) | | | S | | | | 94 | 82 | S | 94* | S | S | S | | 95 | 100 | 100 |
+| 112 | *Staphylococcus aureus* (MRSA) | | | R | | | | 49 | 89 | R | 90* | R | R | R | | 74 | 98 | 100 |
+| 36 | *Staphylococcus epidermidis* | | | | | | | 75 | | | 83* | | 47 | | | | 75 | 100 |
+| 27 | *Staphylococcus lugdenensis* | | | | | | | 100 | 89 | | 85* | | 81 | | | 89 | 100 | 100 |
+| 14 | *Viridans group Streptococci* | 79 | | | 93 | | 100 | | 92 | | | 100 | | | | | | 100 |
+| 17 | *Streptococcus pneumoniae* (CSF) | | | | 88 | | | | | | | 87 | | | | | | 100 |
+| 17 | *Streptococcus pneumoniae* (non-CSF) | | | | 94 | | 100 | | | | | | | | | 88 | 76 | 100 |
+| | **Gram negative organisms** | | | | | | | | | | | | | | | | | |
+| 15 | *Acinetobacter sp* | | 100 | | 80 | 87 | 100 | 100 | | R | 100 | 100 | | | 100 | | 93 | |
+| 9 | *Citrobacter sp* | | | | 67 | 67 | 100 | | | 100 | 89 | 100 | | 100 | 89 | | 78 | |
+| 23 | *Enterobacter cloacae* | | | | R | R | 96 | | | 91 | 100 | 96 | | 87 | 100 | | 100 | |
+| 422 | *Escherichia coli* | 46 | 56 | 72/89^ | 89 | 91 | 90 | | | 99 | 88 | 100 | | 99 | 89 | | 72 | |
+| 17 | *Klebsiella oxytoca* | | 71 | 58/18^ | 88 | 94 | 94 | | | 100 | 94 | 100 | | 88 | 94 | | 88 | |
+| 47 | *Klebsiella pneumoniae* | | 77 | 83/87^ | 89 | 89 | 89 | | | 98 | 94 | 100 | | 96 | 94 | | 87 | |
+| 49 | *Proteus mirabilis* | 80 | 90 | 72/95^ | 98 | 100 | 94 | | | 100 | 92 | 100 | | 100 | 92 | | 84 | |
+| 90 | *Pseudomonas aeruginosa* | | | | R | 98 | 96 | | | R | R | 96 | | 93 | 43 | | R | |
+| 19 | *Serratia marcesans* | | | | 79 | 89 | 100 | | | 100 | 95 | 100 | | 84 | 89 | | 95 | |
+
+\* Applicable only as a synergistic agent.
+
+^ Applicable only to uncomplicated urinary tract infections.
