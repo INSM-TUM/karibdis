@@ -1,7 +1,26 @@
 import datetime as dt
 import inspect
+import logging
+import contextlib
 
 
+def get_logger():
+    return logging.getLogger(__name__)
+
+_handler = logging.StreamHandler()
+get_logger().addHandler(_handler)
+get_logger().setLevel(logging.INFO)
+
+@contextlib.contextmanager
+def inline_logging():
+    """Allows logging like with print(..., end='')"""
+    original_terminator = _handler.terminator
+    try:
+        _handler.terminator = ''
+        yield None
+    finally:
+        _handler.terminator = original_terminator
+    
 
 class SystemUnderEvaluation:
     """Abstract class for systems to be experimented upon."""
@@ -20,6 +39,7 @@ class SystemUnderEvaluation:
         return self.get_valuations(*args, **kwargs)
 
 
+
 class Experiment:
     """Wrapper for one experiment relating to one guideline."""
 
@@ -30,35 +50,41 @@ class Experiment:
         self.correct = 0
         self.total = 0
         self.name = f'{system_under_eval.__name__ if hasattr(system_under_eval, '__name__') else system_under_eval.__class__.__name__} - {inspect.stack()[1][3]}'
-        print(self.name)
+        get_logger().info(self.name)
         Experiment.created_experiments.append(self)
+
 
     def test(self, bool_test):
         self.total += 1
         if bool_test:
             self.correct += 1
-            print('\033[92m✓\033[0m', end='')
+            with inline_logging():
+                get_logger().info('\033[92m✓\033[0m')
         else:
-            print('\033[91m✗\033[0m', end='')
-            pass # for enabling debugging breakpoints
+            with inline_logging():
+                get_logger().info('\033[91m✗\033[0m')
+
 
     def test_optional(self, bool_test):
         # self.total += 1
         if bool_test:
             # self.correct += 1
-            print('\033[92m(✓)\033[0m', end='')
+            with inline_logging():
+                get_logger().info('\033[92m(✓)\033[0m')
         else:
-            print('\033[91m(✗)\033[0m', end='')
-            pass # for enabling debugging breakpoints
+            with inline_logging():
+                get_logger().info('\033[91m(✗)\033[0m')
+
 
     def results(self):
         return f'{self.name} ({len(self.low_results)}x{len(self.high_results)}x{len(self.keys)})', self.correct, self.total
+    
 
     def run_system(self, builder):
         log_xes = builder.to_xes()
         current_time = builder.get_current_time()
         result = self.system_under_eval(log_xes, current_time)
-        print(result)
+        get_logger().debug(result)
         return result
 
 
@@ -74,11 +100,12 @@ class Experiment:
 
         low_reasons = ['\n'.join(result.get(key, (0, ''))[1]) for result in self.low_results]
         high_reasons = ['\n'.join(result.get(key, (0, ''))[1]) for result in self.high_results]
-        print('')
+        get_logger().info('')
         for reason in low_reasons:
-            print(f'\033[91m> {reason}\033[0m')
+            get_logger().info(f'\033[91m> {reason}\033[0m')
         for reason in high_reasons:
-            print(f'\033[92m> {reason}\033[0m')
+            get_logger().info(f'\033[92m> {reason}\033[0m')
+
     
     @classmethod
     def report_all_experiments(cls):
@@ -86,6 +113,8 @@ class Experiment:
             print(experiment.results())
         print(f'Total: {sum(experiment.correct for experiment in cls.created_experiments)} / {sum(experiment.total for experiment in cls.created_experiments)} passed over {sum(len(experiment.low_results) for experiment in cls.created_experiments)}/{sum(len(experiment.high_results) for experiment in cls.created_experiments)} A/B situations')
         cls.created_experiments = []
+
+
 
 ### Utils
 class MockDateTime(dt.datetime):
@@ -99,7 +128,6 @@ class MockDateTime(dt.datetime):
     def now(cls, timezone = None):
         return cls.now_date.replace(tzinfo=timezone)
 
-import contextlib
 
 @contextlib.contextmanager
 def mock_time(new_now_date):

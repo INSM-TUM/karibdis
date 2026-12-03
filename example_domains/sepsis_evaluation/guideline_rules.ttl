@@ -204,7 +204,7 @@ log:ProcessValue_SIRSCritTemperature a :SIRSCriterion ;
             SELECT  $this (IF(?shouldbeused, 5, -2) AS ?value) 
                 (IF(?shouldbeused, "", " not") AS ?maybenot) 
                 (CONCAT(IF(?MDR_risk && ?pathogen_known, "although ", ""), "the risk for multi-drug resistance is", IF(?MDR_risk, " high", " not high")) AS ?riskexp)
-                (CONCAT(IF(?MDR_risk = !?pathogen_known, " and ", IF(!?pathogen_known, "although ", ", ")), "the causative pathogen is", IF(?pathogen_known, " not unknown", " unknown")) AS ?pathogenexp)
+                (CONCAT(IF(?MDR_risk = !?pathogen_known, " and ", IF(!?pathogen_known, " although ", ", ")), "the causative pathogen is", IF(?pathogen_known, " not unknown", " unknown")) AS ?pathogenexp)
                 (CONCAT(IF(?count_already_administered_gram_negative < 2, IF(?count_already_administered_gram_negative < 2 && !?shouldbeused, " although only ", "only "), "already "), STR(?count_already_administered_gram_negative), " gram-negative antimicrobials have been administered so far") AS ?alreadyused)
             WHERE {
                 $this :instanceOf__hypothetical log:Activity_Administer%20Antimicrobials .
