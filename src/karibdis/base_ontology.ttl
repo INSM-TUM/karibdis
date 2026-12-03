@@ -60,12 +60,12 @@
 
 :arrivedAt rdf:type owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:domain :Case ;
-    rdfs:range xsd:boolean ;
+    rdfs:range xsd:dateTime ;
     rdfs:comment "When the case arrived, i.e., the first time the system became aware of it.".
 
 :closedAt rdf:type owl:DatatypeProperty, owl:FunctionalProperty ;
     rdfs:domain :Case ;
-    rdfs:range xsd:boolean ;
+    rdfs:range xsd:dateTime ;
     rdfs:comment "When the case was closed, i.e., no more events are expected to happen.".
 
 
