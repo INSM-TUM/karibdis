@@ -89,5 +89,15 @@ def SystemActionsView(system):
             multiple=False,
             on_value=load_from_disk
         )
-        display(download(system.pkg.serialize(format='ttl'), 'Download PKG', filename='pkg.ttl'))
+
+        def reload_downloads():
+            set_pkg_file(system.pkg.serialize(format='ttl'))
+            set_changeset_file(system.pkg.changeset().serialize(format='ttl'))
+
+        w.Button(description='Reload Downloads', on_click=lambda: reload_downloads())
+        pkg_file, set_pkg_file = reacton.use_state(None)
+        changeset_file, set_changeset_file = reacton.use_state(None)
+        if pkg_file and changeset_file:
+            display(download(pkg_file, 'Download PKG', filename='pkg.ttl'))
+            display(download(changeset_file, 'Download Changeset', filename='changeset.ttl'))
     return main
