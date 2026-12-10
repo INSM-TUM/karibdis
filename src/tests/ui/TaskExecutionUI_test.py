@@ -7,9 +7,11 @@ from playwright.sync_api import expect
 from rdflib import RDF, RDFS, Literal, URIRef, XSD
 from rdflib.namespace import OWL
 
-from karibdis.ui.TaskExecutionUI import TaskExecutionUI
+from karibdis.ui.TaskExecutionUI import TaskExecutionUI 
+import karibdis.ui.TaskExecutionUI as task_ui
 from karibdis.KnowledgeGraphBPMS import KnowledgeGraphBPMS
 from karibdis.utils import BASE_PROCESS_ONTOLOGY as BPO
+from .ui_test_utils import display_with_toasts, assert_error_handled
 
 
 # Workaround patch for Playwright's dropdown selection not working reliably in rapid succession.
@@ -847,6 +849,119 @@ class TestInputFocus:
 
         _assert_focused(_scalar_inputs(page_session, XSD.integer).last)
 
+# ==================== Error handling ====================
+def _render_error_test(engine, page_session: playwright.sync_api.Page):
+    display_with_toasts(TaskExecutionUI(engine))
+    page_session.get_by_role("button", name="Task_1_1").click()
+    expect(page_session.get_by_text("Activity_CRP for")).to_be_visible()
+
+    return [
+        page_session.get_by_role("button", name="Open new case"),
+        page_session.get_by_role("button", name=RELOAD_TASKS_BUTTON),
+        page_session.get_by_role("button", name="Submit"),
+        page_session.get_by_role("button", name=ADD_VALUE_BUTTON).first,
+        _add_pv_dropdown(page_session),
+        _scalar_inputs(page_session, XSD.string).first,
+    ]
+
+
+def _fail_once(monkeypatch, target, method):
+    original = getattr(target, method)
+
+    def fail(*args, **kwargs):
+        monkeypatch.setattr(target, method, original)
+        raise RuntimeError("Intentional test error")
+
+    monkeypatch.setattr(target, method, fail)
+
+
+@pytest.mark.parametrize("system_test_data", [{"activity_pvs": [XSD.string]}], indirect=True)
+class TestErrorHandling:
+    def test_open_new_case_shows_error(self, system_test_data, solara_test, page_session: playwright.sync_api.Page, monkeypatch):
+        _, engine = system_test_data
+        controls = _render_error_test(engine, page_session)
+
+        def trigger_error():
+            _fail_once(monkeypatch, engine, "open_new_case")
+            page_session.get_by_role("button", name="Open new case").click()
+
+        assert_error_handled(page_session, trigger_error, "Could not open new case: Intentional test error", controls)
+
+    def test_reload_tasks_shows_error(self, system_test_data, solara_test, page_session: playwright.sync_api.Page, monkeypatch):
+        _, engine = system_test_data
+        controls = _render_error_test(engine, page_session)
+
+        def trigger_error():
+            _fail_once(monkeypatch, engine, "open_tasks")
+            page_session.get_by_role("button", name=RELOAD_TASKS_BUTTON).click()
+
+        assert_error_handled(page_session, trigger_error, "Could not reload Tasks: Intentional test error", controls)
+
+    def test_submit_shows_error(self, system_test_data, solara_test, page_session: playwright.sync_api.Page, monkeypatch):
+        _, engine = system_test_data
+        controls = _render_error_test(engine, page_session)
+
+        def trigger_error():
+            _fail_once(monkeypatch, engine, "complete_task")
+            page_session.get_by_role("button", name="Submit").click()
+
+        assert_error_handled(page_session, trigger_error, "Could not complete task: Intentional test error", controls)
+
+    def test_load_task_values_shows_error(self, system_test_data, solara_test, page_session: playwright.sync_api.Page, monkeypatch):
+        pkg, engine = system_test_data
+        engine.open_new_case()
+        _assign_activity_to_task(pkg, TASK_2, "log:Activity_LacticAcid")
+        engine.deduce()
+        _wait_for_task(engine, 2)
+
+        controls = _render_error_test(engine, page_session)
+
+        def trigger_error():
+            _fail_once(monkeypatch, task_ui, "_load_existing_values")
+            page_session.get_by_role("button", name="Task_2_1").click()
+
+        assert_error_handled(page_session, trigger_error, "Could not load task values: Intentional test error", controls)
+
+    def test_load_process_values_shows_error(self, system_test_data, solara_test, page_session: playwright.sync_api.Page, monkeypatch):
+        pkg, engine = system_test_data
+        controls = _render_error_test(engine, page_session)
+
+        original = pkg.subjects
+
+        def fail(*args, **kwargs):
+            # Fail only the ProcessValue lookup, not unrelated graph lookups.
+            if (kwargs.get("predicate") != RDF.type
+                    or kwargs.get("object") != BPO.ProcessValue):
+                return original(*args, **kwargs)
+
+            monkeypatch.setattr(pkg, "subjects", original)
+            raise RuntimeError("Intentional test error")
+
+        def trigger_error():
+            monkeypatch.setattr(pkg, "subjects", fail)
+            _add_pv(page_session, XSD.integer)
+
+        assert_error_handled(page_session, trigger_error, "Could not load process values: Intentional test error", controls)
+
+    def test_add_process_value_shows_error(self, system_test_data, solara_test, page_session: playwright.sync_api.Page, monkeypatch):
+        _, engine = system_test_data
+        controls = _render_error_test(engine, page_session)
+
+        def trigger_error():
+            _fail_once(monkeypatch, task_ui, "_load_existing_values")
+            _add_pv(page_session, XSD.integer)
+
+        assert_error_handled(page_session, trigger_error, "Could not add ProcessValue: Intentional test error", controls)
+
+    def test_add_value_shows_error(self, system_test_data, solara_test, page_session: playwright.sync_api.Page, monkeypatch):
+        _, engine = system_test_data
+        controls = _render_error_test(engine, page_session)
+
+        def trigger_error():
+            _fail_once(monkeypatch, task_ui, "get_attr")
+            page_session.get_by_role("button", name=ADD_VALUE_BUTTON).first.click()
+
+        assert_error_handled(page_session, trigger_error, "Could not add value: Intentional test error", controls)
 
 # -------------------- Helper functions --------------------
 

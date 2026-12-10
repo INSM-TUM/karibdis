@@ -2,8 +2,10 @@ import reacton
 import reacton.ipywidgets as w
 import reacton.ipyvuetify as v
 from ipywidgets.widgets.widget_string import LabelStyle
+from ipywidgets import VBox
 from IPython.display import HTML
 from IPython.display import display, Javascript
+from playwright.sync_api import expect
 
 import base64
 import ipywidgets
@@ -12,6 +14,16 @@ from pyparsing import ParseException
 import json
 
 from karibdis.utils import *
+from karibdis.ui.toast import toast, ToastHost
+
+def notify_on_error(callback, message):
+    def wrapped(*args, **kwargs):
+        try: 
+            return callback(*args, **kwargs)
+        except Exception as e:
+            print(e)
+            toast(f"{message}: {e}", kind="error")
+    return wrapped
 
 
 
@@ -37,7 +49,7 @@ def SelectionMenu(title, items, set_items, reload, item_label, make_item_view, i
                 else:
                     w.Label(value=f'No {collection_name} to select')
                     
-        w.Button(description=f'Reload {collection_name}', on_click=reload, layout=w.Layout(flex='0 0 auto'))
+        w.Button(description=f'Reload {collection_name}', on_click=notify_on_error(reload, f"Could not reload {collection_name}"), layout=w.Layout(flex='0 0 auto'))
     return main
 
 
@@ -58,8 +70,8 @@ def TextEditor(importer, init_value, set_editing):
                 print('No changes')
             set_editing(False)
 
-        button_accept = w.Button(description='Accept Edit', on_click=accept_edit, layout=w.Layout(flex='0 0 auto'))
-        button_cancel = w.Button(description='Cancel Edit', on_click=lambda: set_editing(False), layout=w.Layout(flex='0 0 auto'))
+        button_accept = w.Button(description='Accept Edit', on_click=notify_on_error(accept_edit, "Could not accept edit"), layout=w.Layout(flex='0 0 auto'))
+        button_cancel = w.Button(description='Cancel Edit', on_click=notify_on_error(lambda: set_editing(False), "Could not cancel edit"), layout=w.Layout(flex='0 0 auto'))
     return main
 
 
@@ -95,14 +107,18 @@ WHERE {
     def run_query():
         try:
             query_result = graph.query(query)
+        except Exception as e:
+                set_error_msg('Invalid Query' if isinstance(e, ParseException) else str(e))
+                set_dirty(True)
+                print(e)
+        else:
             set_current_result_size(len(query_result))
-            set_dirty(False)
             set_current_result(query_result)
             set_error_msg('')
-        except ParseException as e:
-            set_error_msg('Invalid Query')
-            print(e)
-        # print(query_result)
+            set_dirty(False)
+        
+            
+            
 
     return place_box, current_result, current_result_size, dirty, run_query
 
@@ -182,13 +198,15 @@ def format_query(queries, callback, output=None):
                 display(bridge, js)
             
             def handle_value(x):
-                value = x['new']
-                bridge.close()
-                #future.set_result(json.loads(value))
-                callback(json.loads(value))
-                if output is not None:
-                    output.clear_output()
-            
-            bridge.observe(handle_value, 'value')
+                try:
+                    value = x['new']
+                    bridge.close()
+                    #future.set_result(json.loads(value))
+                    callback(json.loads(value))
+                finally:
+                    if output is not None:
+                        output.clear_output()
+                
+            bridge.observe(notify_on_error(handle_value, "Could not format queries"), 'value')
 #    except asyncio.TimeoutError:
 #        return query

@@ -1,12 +1,17 @@
 from types import SimpleNamespace
+import pytest
 
 from IPython.display import display, Markdown 
 from playwright.sync_api import Page, expect
 from rdflib import Graph, Namespace
 import ipywidgets as widgets
+from unittest.mock import MagicMock
 
 from karibdis.ProcessKnowledgeGraph import ProcessKnowledgeGraph
 from karibdis.ui.KnowledgeModelingUI import (ValidationView, visualize_addition_graph)
+from karibdis.ui.GraphExplorationUI import GraphExplorationUI
+import karibdis.ui.GraphExplorationUI as graph_ui
+from .ui_test_utils import display_with_toasts, assert_error_handled
 
 
 EX = Namespace("http://example.org/visualization_test/")
@@ -139,4 +144,104 @@ def test_validation_graph_colors(solara_test, page_session: Page):
         
         #uncomment to inspect the graphs generated in each stage in browser
         # page_session.pause()
-    
+
+# ======= Error Handling =======
+
+
+class TestErrorHandling:
+    @pytest.fixture
+    def exploration_graph(self):
+        graph = Graph()
+        graph.bind("ex", EX)
+        graph.add(AB)
+        graph.add(BC)
+        return graph
+
+
+    def _render_error_test(self, graph, page_session: Page):
+        display_with_toasts(GraphExplorationUI(graph))
+
+        reload = page_session.get_by_role("button", name="Reload Graph")
+        query = page_session.locator("textarea:visible")
+        title = page_session.get_by_text("Graph Exploration", exact=True)
+
+        expect(title).to_be_visible()
+        expect(reload).to_be_visible()
+        expect(page_session.get_by_text("Empty Graph.", exact=True)).not_to_be_visible()
+        expect(reload).to_be_visible()
+
+        return reload, query, title
+
+
+    def _fail_query_once(self, monkeypatch, graph):
+        original = graph.query
+
+        def fail(*args, **kwargs):
+            monkeypatch.setattr(graph, "query", original)
+            result = MagicMock()
+            result.__len__.side_effect = RuntimeError("Intentional test error")
+            return result
+
+        monkeypatch.setattr(graph, "query", fail)
+
+    def test_reload_graph_shows_error(self, exploration_graph, solara_test, page_session: Page, monkeypatch):
+        reload, query, title = self._render_error_test(exploration_graph, page_session)
+
+        def trigger_error():
+            self._fail_query_once(monkeypatch, exploration_graph)
+            reload.click()
+
+        assert_error_handled(
+            page_session, trigger_error,
+            "Could not reload graph: Intentional test error",
+            [reload, query]
+        )
+
+        expect(title).to_be_visible()
+
+    def test_update_subgraph_shows_error(self, exploration_graph, solara_test, page_session: Page, monkeypatch):
+        reload, query, title = self._render_error_test(exploration_graph, page_session)
+
+        original = graph_ui.copy_namespaces
+
+        def fail(*args, **kwargs):
+            monkeypatch.setattr(graph_ui, "copy_namespaces", original)
+            raise RuntimeError("Intentional test error")
+
+        def trigger_error():
+            query.fill("""
+                SELECT ?subject ?predicate ?object
+                WHERE {
+                    ?subject ?predicate ?object .
+                    FILTER(?subject = ex:A)
+                }
+            """)
+            monkeypatch.setattr(graph_ui, "copy_namespaces", fail)
+            reload.click()
+
+        assert_error_handled(
+            page_session, trigger_error,
+            "Could not update subgraph: Intentional test error",
+            [reload, query]
+        )
+
+        expect(title).to_be_visible()
+
+    def test_load_graph_shows_error(self, exploration_graph, solara_test, page_session: Page, monkeypatch):
+        self._fail_query_once(monkeypatch, exploration_graph)
+
+        display_with_toasts(GraphExplorationUI(exploration_graph))
+
+        reload = page_session.get_by_role("button", name="Reload Graph")
+        query = page_session.locator("textarea:visible")
+        title = page_session.get_by_text("Graph Exploration", exact=True)
+
+        expect(title).to_be_visible()
+        expect(page_session.locator(
+            ".v-alert",
+            has_text="Could not load graph: Intentional test error"
+        )).to_be_visible()
+
+        for control in [reload, query]:
+            expect(control).to_be_visible()
+            expect(control).to_be_enabled()
