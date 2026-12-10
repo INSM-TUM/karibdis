@@ -7,7 +7,7 @@ import reacton.ipywidgets as w
 import reacton.ipyvuetify as v
 
 from karibdis.ProcessKnowledgeGraph import ProcessKnowledgeGraph
-from karibdis.ui.ui_util import SelectionMenu
+from karibdis.ui.ui_util import SelectionMenu, notify_on_error
 from karibdis.utils import *
 from rdflib import Literal, RDFS, XSD
 from rdflib.paths import ZeroOrMore
@@ -29,7 +29,7 @@ def TaskExecutionUI(engine):
     
     with w.VBox() as main:
         with w.HBox():
-            w.Button(description="Open new case", on_click=lambda: (engine.open_new_case(), reload()))
+            w.Button(description="Open new case", on_click= notify_on_error(lambda: (engine.open_new_case(), reload()), 'Could not open new case'))
         SelectionMenu(
             "Task Execution", 
             tasks, 
@@ -67,7 +67,7 @@ def TaskBody(engine, current_task_case, reload):
             meta = get_attr(pkg, pv)
             initial[pv] = existing if existing else [EMPTY_ENTITY if meta.is_entity else _compute_default(meta)]
         set_pv_values(initial)
-    reacton.use_effect(load_initial_values, [current_task_case])
+    reacton.use_effect(notify_on_error(load_initial_values, "Could not load task values"), [current_task_case])
 
     def add_pv_to_form(pv):
         if pv not in pv_values_ref.current:
@@ -194,7 +194,7 @@ def TaskBody(engine, current_task_case, reload):
                     )
 
         AddProcessValueUI(pkg, list(pv_values.keys()), add_pv_to_form)
-        w.Button(description="Submit", on_click=on_submit_click, layout=w.Layout(flex='0 0 auto'))
+        w.Button(description="Submit", on_click=notify_on_error(on_submit_click, "Could not complete task"), layout=w.Layout(flex='0 0 auto'))
     return main
 
 @reacton.component
@@ -207,22 +207,20 @@ def AddProcessValueUI(pkg, attributes, add_pv_to_form):
         new_options = [(pkg.label(pv), pv) for pv in set(all_pvs) - set(attributes)]
         set_remaining_options(new_options)
 
-    reacton.use_effect(update_remaining_options, [attributes])
+    reacton.use_effect(notify_on_error(update_remaining_options, "Could not load process values"), [attributes])
 
     def on_select(new_value):
         if new_value is None or new_value == EMPTY_ENTITY:
             return
-        try:
-            add_pv_to_form(new_value)
-        except Exception as e:
-            print(f"Error adding ProcessValue: {e}")
+        add_pv_to_form(new_value)
+       
 
     with w.VBox() as main:
         if remaining_options:
             w.Dropdown(
                 value=EMPTY_ENTITY,
                 options=[("Add a process value", EMPTY_ENTITY)] + remaining_options,
-                on_value=on_select,
+                on_value=notify_on_error(on_select, "Could not add ProcessValue"),
             )
         else:
             w.Label(value="No other process values available to add.")
@@ -362,7 +360,7 @@ def ScalarAttributeRow(attr, meta, vals, on_widget_change, on_delete_instance, o
             layout=w.Layout(width='100%', height='30px'),
             button_style='',
             style=w.ButtonStyle(button_color='#e8e8e8', text_color='#999999', font_style='italic'),
-            on_click=on_add_instance(attr),
+            on_click=notify_on_error(on_add_instance(attr), "Could not add value"),
         )
         
         

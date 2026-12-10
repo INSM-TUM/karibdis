@@ -11,7 +11,7 @@ from karibdis.ui.DecisionUI import DecisionUI
 from karibdis.ui.GraphExplorationUI import GraphExplorationUI
 from karibdis.ui.KnowledgeModelingUI import KnowledgeModelingUI
 from karibdis.ui.TaskExecutionUI import TaskExecutionUI
-from karibdis.ui.ui_util import download
+from karibdis.ui.ui_util import download, notify_on_error
 from karibdis.ui.toast import ToastHost
 v.ipyvuetify.theme.dark = False
 
@@ -87,14 +87,14 @@ def SystemActionsView(system):
             accept='.ttl',
             on_accept=lambda **args: print(args),
             multiple=False,
-            on_value=load_from_disk
+            on_value=notify_on_error(load_from_disk, "Could not load PKG")
         )
 
         def reload_downloads():
             set_pkg_file(system.pkg.serialize(format='ttl'))
             set_changeset_file(system.pkg.changeset().serialize(format='ttl'))
 
-        w.Button(description='Reload Downloads', on_click=lambda: reload_downloads())
+        w.Button(description='Reload Downloads', on_click=notify_on_error(lambda: reload_downloads(), "Could not reload downloads"))
         pkg_file, set_pkg_file = reacton.use_state(None)
         changeset_file, set_changeset_file = reacton.use_state(None)
         if pkg_file and changeset_file:
