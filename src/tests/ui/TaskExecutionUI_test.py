@@ -58,19 +58,18 @@ ACTIVITY_INIT = ACTIVITY_A
 
 pv_role = URIRef("http://example.org/ProcessValue_Role")
 
+# Subclasses of Role
 medical_role = URIRef("http://example.org/MedicalRole")
 doctor_role = URIRef("http://example.org/DoctorRole")
 nurse_role = URIRef("http://example.org/NurseRole")
-admin_role = URIRef("http://example.org/Admin")
+admin_role = URIRef("http://example.org/AdminRole")
 
+# Instances of the subclasses
 senior_doctor = URIRef("http://example.org/SeniorDoctor")
 junior_nurse = URIRef("http://example.org/JuniorNurse")
 medical_technician = URIRef("http://example.org/MedicalTechnician")
-admin = URIRef("http://example.org/SuperAdmin")
+super_admin = URIRef("http://example.org/SuperAdmin")
 
-weird_doctor = URIRef('http://infs.cit.tum.de/karibdis/baseontology/Doctor')
-weird_nurse = URIRef('http://infs.cit.tum.de/karibdis/baseontology/Nurse')
-weird_admin = URIRef('http://infs.cit.tum.de/karibdis/baseontology/Admin')
 
 ADD_VALUE_BUTTON = "Add a new value"
 RELOAD_TASKS_BUTTON = "Reload Tasks"
@@ -81,7 +80,7 @@ basic_test_values = {
     XSD.integer: 100,
     XSD.float: 55.55,
     XSD.string: "Test",
-    BPO.Role: weird_admin
+    BPO.Role: super_admin
 }
 
 
@@ -90,26 +89,20 @@ basic_test_values = {
 
 @pytest.fixture(scope="function")
 def system_test_data(request):
-    if hasattr(request, "param"):
-        config = request.param
-    else:
-        config = {}
+    config = getattr(request, 'param', {})
 
     system = KnowledgeGraphBPMS()
     pkg = system.pkg
     engine = system.engine
-    activity_pvs = config.get(
-        "activity_pvs",
-        [XSD.integer, XSD.float, XSD.string, XSD.boolean, BPO.Role],
-    )
 
-    pkg.bind("log", "http://example.org/", override=True)
-    for activity in [ACTIVITY_A, ACTIVITY_B, ACTIVITY_C, ACTIVITY_D]:
+    activity_list = [ACTIVITY_A, ACTIVITY_B, ACTIVITY_C, ACTIVITY_D]
+    for activity in activity_list:
         pkg.add((activity, RDF.type, BPO.Activity))
         pkg.add((activity, RDFS.label, Literal(activity.split("/")[-1])))
 
-    activity_list = list(pkg.subjects(predicate=RDF.type, object=BPO.Activity))
-    for dtype in [XSD.integer, XSD.float, XSD.string, XSD.boolean, BPO.Role]:
+    pv_list = [XSD.integer, XSD.float, XSD.string, XSD.boolean, BPO.Role]
+    activity_pvs = config.get("activity_pvs", pv_list)
+    for dtype in pv_list:
         example_pv = _pv_for(dtype)
         pkg.add((example_pv, RDF.type, BPO.ProcessValue))
         pkg.add((example_pv, BPO.dataType, dtype))
@@ -118,9 +111,21 @@ def system_test_data(request):
             for activity in activity_list:
                 pkg.add((activity, BPO.writesValue, example_pv))
 
-    for role_to_add in [weird_doctor, weird_nurse, weird_admin]: # TODO this creates role instances, as opposed to role subclasses later. Kill it with fire.
-        pkg.add((role_to_add, RDF.type, BPO.Role))
-        pkg.add((role_to_add, RDFS.label, Literal(role_to_add.split("/")[-1])))
+    # Medical role hierarchy
+    for resource, role, label in [
+        (senior_doctor,      doctor_role,    "Senior Doctor"), 
+        (junior_nurse,       nurse_role,     "Junior Nurse"), 
+        (medical_technician, medical_role,   "Medical Technician"), 
+        (super_admin,              admin_role,     "Admin")
+    ]:
+        pkg.add((resource, RDFS.label, Literal(label)))
+        pkg.add((resource, RDF.type, role)) # TODO semantically incorrect usage of roles (or is it?)
+        pkg.add((role, RDF.type, RDFS.Class))
+        if role != medical_role:
+            pkg.add((role, RDFS.subClassOf, medical_role))
+        else:
+            pkg.add((role, RDFS.subClassOf, BPO.Role))
+        pkg.add((role, RDFS.label, Literal(role.split("/")[-1])))
 
     assert len(list(engine.open_decisions())) == 0, "Unexpected open decisions found"
     pkg.add((ACTIVITY_INIT, DECLARE.init, ACTIVITY_INIT))
@@ -136,25 +141,6 @@ def system_test_data_subclasses(request, system_test_data):
 
     if not hasattr(request, "param"):
         return pkg, engine
-
-    if request.param == "medical_roles":
-        # Medical role hierarchy
-        for role in [medical_role, doctor_role, nurse_role]:
-            pkg.add((role, RDF.type, RDFS.Class))
-            if role != medical_role:
-                pkg.add((role, RDFS.subClassOf, medical_role))
-            else:
-                pkg.add((role, RDFS.subClassOf, BPO.Role))
-            pkg.add((role, RDFS.label, Literal(role.split("/")[-1])))
-
-        for resource, role, label in [
-            (senior_doctor,      doctor_role,    "Senior Doctor"), 
-            (junior_nurse,       nurse_role,     "Junior Nurse"), 
-            (medical_technician, medical_role,   "Medical Technician"), 
-            (admin,              admin_role,     "Admin")
-        ]:
-            pkg.add((resource, RDFS.label, Literal(label)))
-            pkg.add((resource, RDF.type, role)) # TODO semantically incorrect usage of roles (or is it?)
 
 
     return pkg, engine
@@ -448,18 +434,18 @@ class TestFunctionalProcessValues:
 
         role_pv = _pv_for(BPO.Role)
         pkg.add((role_pv, RDF.type, OWL.FunctionalProperty))
-        pkg.add((case_1, role_pv, weird_doctor))
+        pkg.add((case_1, role_pv, senior_doctor))
 
         _render(engine, page_session)
-        expect(_entity_dropdown(page_session, BPO.Role).first).to_have_value(str(pkg.label(weird_doctor)))
-        _entity_dropdown(page_session, BPO.Role).first.select_option(str(pkg.label(weird_admin)))
+        expect(_entity_dropdown(page_session, BPO.Role).first).to_have_value(str(pkg.label(senior_doctor)))
+        _entity_dropdown(page_session, BPO.Role).first.select_option(str(pkg.label(super_admin)))
 
         page_session.get_by_role("button", name="Submit").click()
         _wait_for_task(engine, 0)
 
         assigned = list(pkg.objects(subject=case_1, predicate=role_pv))
         assert len(assigned) == 1
-        assert weird_admin in assigned
+        assert super_admin in assigned
 
     @pytest.mark.parametrize("system_test_data", [{"activity_pvs": [XSD.integer]}], indirect=True)
     def test_functional_scalar_has_no_multi_value_controls(self, system_test_data, solara_test, page_session: playwright.sync_api.Page):
@@ -580,9 +566,10 @@ class TestEntityMultipleValues:
         role_dropdown = _entity_dropdown(page_session, BPO.Role)
         expect(role_dropdown).to_have_count(1)
 
-        role_dropdown.first.select_option("Doctor")
-        role_dropdown.first.select_option("Nurse")
-        role_dropdown.first.select_option("Admin")
+        role_dropdown.first.select_option(pkg.label(senior_doctor))
+        role_dropdown.first.select_option(pkg.label(junior_nurse))
+        role_dropdown.first.select_option(pkg.label(medical_technician))
+        role_dropdown.first.select_option(pkg.label(super_admin))
 
         expect(_entity_dropdown(page_session, BPO.Role)).to_have_count(0)
 
@@ -593,9 +580,10 @@ class TestEntityMultipleValues:
         _render(engine, page_session)
 
         role_dropdown = _entity_dropdown(page_session, BPO.Role)
-        role_dropdown.first.select_option("Doctor")
-        role_dropdown.first.select_option("Nurse")
-        role_dropdown.first.select_option("Admin")
+        role_dropdown.first.select_option(pkg.label(senior_doctor))
+        role_dropdown.first.select_option(pkg.label(junior_nurse))
+        role_dropdown.first.select_option(pkg.label(medical_technician))
+        role_dropdown.first.select_option(pkg.label(super_admin))
         expect(_entity_dropdown(page_session, BPO.Role)).to_have_count(0)
 
         _instance_delete_buttons(page_session, BPO.Role).first.click()
@@ -736,7 +724,7 @@ class TestProcessValueDeletion:
         expect(page_session.get_by_text("ProcessValue_Role")).not_to_be_visible()
 
     @pytest.mark.parametrize("system_test_data", [{"activity_pvs": [BPO.Role]}], indirect=True)
-    def test_delete_and_readd_entity_row_starts_fresh(self, system_test_data, solara_test, page_session: playwright.sync_api.Page):
+    def test_delete_and_readd_entity_row_starts_fresh(self, system_test_data, solara_test, page_session: playwright.sync_api.Page): #XXX
         pkg, engine = system_test_data
         _render(engine, page_session)
 
