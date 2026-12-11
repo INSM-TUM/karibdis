@@ -318,11 +318,11 @@ class Decision:
         option_id, effect = option
         hypothetical = [
             (subject,
-            predicate + ('__hypothetical' if self.use_hypothetical else ''), #TODO magic string
+            predicate + ('__hypothetical' if (self.use_hypothetical and predicate != RDF.type) else ''), #TODO magic string; type must be filtered out so focus nodes can be assessed
             object) 
         for subject, predicate, object in effect]
         for hypothetical_triple in hypothetical:
-            assert hypothetical_triple not in self.graph_to_check
+            assert hypothetical_triple not in self.graph_to_check, f'Triple {hypothetical_triple} already exists'
         try:
             self.graph_to_check += hypothetical # TODO allow also effects that remove things
             
@@ -338,7 +338,7 @@ class Decision:
                 inplace=True,
                 js=False,
                 debug=False,
-                focus_nodes=[*self.bindings.values()])
+                focus_nodes=[*self.bindings.values(), *[subject for subject, predicate, object in hypothetical if isinstance(subject, URIRef)], *[object for subject, predicate, object in hypothetical if isinstance(object, URIRef)]])
         finally:
             self.graph_to_check -= hypothetical
         

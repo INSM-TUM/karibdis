@@ -3,7 +3,7 @@ from rdflib.plugins.sparql.sparql import Query
 from rdflib.store import TripleAddedEvent, TripleRemovedEvent
 
 
-from rdflib import Graph, Literal, RDF, URIRef, Namespace
+from rdflib import Graph, Literal, RDF, URIRef, Namespace, BNode
 from urllib.parse import quote, unquote
 from karibdis.utils import *
 from karibdis.utils import BASE_PROCESS_ONTOLOGY as BPO
@@ -104,7 +104,7 @@ class ProcessKnowledgeGraph(Graph):
 
 
     def label(self, uri):
-        return next(self.objects(subject=uri, predicate=RDFS.label), self.namespace_manager.curie(uri))
+        return next(self.objects(subject=uri, predicate=RDFS.label), self.namespace_manager.curie(uri) if not isinstance(uri, BNode) else str(uri))
 
     def query(self, query: Union[Query, str], *args, **kwargs: Any):
         # Fixes initBindings being passed as a positional argument instead of a keyword argument while retaining stability toward rdflib updates

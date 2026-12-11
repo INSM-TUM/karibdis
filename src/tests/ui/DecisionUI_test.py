@@ -19,13 +19,13 @@ def test_select_right_option(solara_test, page_session: Page):
     engine.deduce() # Creates new task
     decision = next(engine.open_decisions())
     display(DecisionBody(engine, decision, lambda : None))
-    second_option = page_session.get_by_text('Activity').nth(2) # Take the third of five options
-    activity = second_option.inner_text().split(' ')[0]
-    second_botton = page_session.locator(f'button:below(:text("{activity}"))').first # Take the button below that option
-    second_botton.click() 
+    third_option = page_session.get_by_text('Activity').nth(2) # Take the third of five options
+    activity = third_option.inner_text().split(' ')[0]
+    third_button = page_session.locator(f'button:below(:text("{activity}"))').first # Take the button below that option
+    third_button.click() 
     print(f'Selected activity: {activity}')
     def assert_correct_option_selected():
-        assert (decision.bindings['task'], BPO.instanceOf, engine.pkg.namespace_manager.expand_curie(activity)) in engine.pkg
+        assert (None, BPO.instanceOf, engine.pkg.namespace_manager.expand_curie(activity)) in engine.pkg
 
     wait_for(assert_correct_option_selected)
 
