@@ -14,6 +14,9 @@ from rdflib.paths import ZeroOrMore
 from karibdis.utils import BASE_PROCESS_ONTOLOGY as BPO
 from dataclasses import dataclass
 
+def _task_label(current_task, current_case, pkg: ProcessKnowledgeGraph):
+    activity = next(pkg.objects(predicate=BPO.instanceOf, subject=current_task), None)
+    return f"{pkg.label(activity)} for {pkg.label(current_case)}"
 
 @reacton.component
 def TaskExecutionUI(engine): 
@@ -22,7 +25,7 @@ def TaskExecutionUI(engine):
         set_tasks(list(engine.open_tasks()))
 
     def task_label(task):
-        return engine.pkg.label(task[0])
+        return _task_label(task[0], task[1], engine.pkg)
 
     def make_task_view(task):
         return TaskBody(engine, task, reload)
@@ -147,7 +150,7 @@ def TaskBody(engine, current_task_case, reload):
     _data_cell = w.Layout(padding=_DATA_PAD)
 
     with w.VBox(layout=w.Layout(flex='1 1 auto', min_width='0')) as main:
-        v.CardTitle(children=f'{pkg.label(next(pkg.objects(predicate = BPO.instanceOf, subject = current_task), None))} for {pkg.label(current_case)}')
+        v.CardTitle(children=_task_label(current_task, current_case, pkg))
 
         with w.GridBox(layout=w.Layout(
             width='100%',

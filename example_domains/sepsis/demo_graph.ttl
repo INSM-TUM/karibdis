@@ -766,17 +766,19 @@ log:Resource_Y a :Resource ;
     """ .
 
 :OpenTasksDecision a :DecisionType ;
-    rdfs:label "Decide Activity" ;
+    rdfs:label "Decide next Activity" ;
     :hasDecisionInstanceQuery """\r
         PREFIX : <http://infs.cit.tum.de/karibdis/baseontology/>\r
 \r
         SELECT ?task ?case\r
         WHERE {\r
             ?case a :Case .\r
-            ?task :partOf ?case .\r
-            FILTER NOT EXISTS { ?task :instanceOf ?any }\r
             FILTER NOT EXISTS {\r
-                ?case :closedAt ?anytime\r
+                ?task :partOf ?case .\r
+                FILTER NOT EXISTS { ?task :completedAt ?any }\r
+            }\r
+            FILTER NOT EXISTS {\r
+                ?case :closedAt ?anytime .\r
             }\r
         }\r
     """ ;
@@ -792,8 +794,14 @@ log:Resource_Y a :Resource ;
         PREFIX : <http://infs.cit.tum.de/karibdis/baseontology/>\r
 \r
         CONSTRUCT {\r
-            $task :instanceOf ?activity\r
-        } WHERE {}\r
+            ?task :partOf $case .\r
+            ?task rdf:type :Task .\r
+            ?task :instanceOf ?activity .\r
+            ?task :plannedAt ?now .\r
+        } WHERE {\r
+            {BIND(UUID() AS ?task)}\r
+            BIND(NOW() AS ?now)\r
+        }\r
     """ .
 
 :PerformPreventiveTreatment a sh:PropertyShape ;
@@ -884,7 +892,7 @@ log:Resource_Y a :Resource ;
         owl:FunctionalProperty ;
     rdfs:comment "When the case arrived, i.e., the first time the system became aware of it." ;
     rdfs:domain :Case ;
-    rdfs:range xsd:boolean .
+    rdfs:range xsd:dateTime .
 
 :canBeExecutedBy a owl:ObjectProperty ;
     rdfs:comment "The specific roles and/or resources that are exclusively allowed to perform an activity" ;
@@ -896,7 +904,7 @@ log:Resource_Y a :Resource ;
         owl:FunctionalProperty ;
     rdfs:comment "When the case was closed, i.e., no more events are expected to happen." ;
     rdfs:domain :Case ;
-    rdfs:range xsd:boolean .
+    rdfs:range xsd:dateTime .
 
 :completedAt a owl:DatatypeProperty,
         owl:FunctionalProperty ;
@@ -913,6 +921,10 @@ log:Resource_Y a :Resource ;
         owl:ObjectProperty ;
     rdfs:domain :Task ;
     rdfs:range :Task .
+
+:hasOptionEffectQuery rdfs:comment "A SPARQL CONSTRUCT query that returns all triples to be added for a given decision." ;
+    rdfs:domain :DecisionType ;
+    rdfs:range xsd:string .
 
 :hasRole a owl:ObjectProperty ;
     rdfs:comment "A role that the resource has" ;
@@ -988,7 +1000,7 @@ declare:AtLeastOnce a sh:PropertyShape ;
             sh:select """\r
             SELECT $this ?activity (IF(STR(?activity) = STR(?thisactivity), 0.2,-0.1) as ?value)\r
             WHERE { \r
-                $this :partOf ?case .\r
+                $this :partOf__hypothetical ?case .\r
                 $this :instanceOf__hypothetical ?thisactivity .\r
                 ?activity declare:exactly_one ?activity .\r
                 FILTER NOT EXISTS {\r
@@ -1009,16 +1021,16 @@ declare:AtMostOnce a sh:PropertyShape ;
             SELECT $this ?activity (-1 AS ?value)\r
             WHERE { \r
                 $this :instanceOf__hypothetical ?activity .\r
-                $this :partOf ?case .\r
+                $this :partOf__hypothetical ?case .\r
                 ?activity declare:exactly_one ?activity . \r
                 {\r
                     SELECT (COUNT(distinct ?othertask) as ?count)\r
                     WHERE {\r
                         ?othertask :partOf ?case .\r
-                        ?othertask :instanceOf | :instanceOf__hypothetical ?activity .\r
+                        ?othertask :instanceOf ?activity .\r
                     }\r
                 }\r
-                FILTER(?count > 1)\r
+                FILTER(?count >= 1)\r
             }\r
         """ ] ;
     sh:targetClass :Task .
@@ -1028,16 +1040,23 @@ declare:ChainResponseRule a sh:NodeShape ;
             sh:construct """\r
             PREFIX declare: <http://infs.cit.tum.de/karibdis/declare/>\r
 			CONSTRUCT {\r
-				?tail :instanceOf ?b .\r
+				?task :instanceOf ?b . # TODO duplication?\r
+				?task :partOf $this .\r
+                ?task :plannedAt ?now .\r
 			} WHERE { \r
-                ?tail :partOf $this .\r
-                 FILTER NOT EXISTS {\r
-                    ?tail :instanceOf ?any.\r
-                }\r
 				BIND (rules:lastCompleted($this) AS ?last) .\r
                 ?last2 :instanceOf ?a.\r
                 ?a declare:chainresponse ?b.\r
                 FILTER(?last = ?last2)\r
+                FILTER NOT EXISTS {\r
+                    ?btask :partOf $this ;\r
+                    :instanceOf ?b .\r
+                    FILTER NOT EXISTS {\r
+                        ?btask :completedAt ?atime . # TODO: Only approximation; might do a B for other reasons\r
+                    }\r
+                }\r
+                BIND (UUID() AS ?task) .\r
+                BIND (NOW() AS ?now) .\r
             }\r
         """ ] ;
     sh:targetClass :Case .
@@ -1051,8 +1070,7 @@ declare:ChoiceRule a sh:PropertyShape ;
             PREFIX declare: <http://infs.cit.tum.de/karibdis/declare/>\r
             SELECT $this ?a ?b (0.25 AS ?value)\r
             WHERE {\r
-                \r
-                $this :partOf ?case .\r
+                $this :partOf__hypothetical ?case .\r
                 $this :instanceOf__hypothetical ?thisactivity .\r
                 ?a declare:choice ?b .\r
                 FILTER(?thisactivity = ?a || ?thisactivity = ?b) .\r
@@ -1067,17 +1085,17 @@ declare:InitRule a sh:NodeShape ;
             sh:construct """\r
             PREFIX declare: <http://infs.cit.tum.de/karibdis/declare/>\r
 			CONSTRUCT {\r
-				?tail :instanceOf ?init .\r
+				?task :instanceOf ?init . # TODO duplication?\r
+				?task :partOf $this .\r
+                ?task :plannedAt ?now .\r
 			} WHERE { \r
                 ?init declare:init ?init . # TODO: check that it's the only one - and make it process specific ...\r
-                ?tail :partOf $this .\r
-                FILTER NOT EXISTS {\r
-                    ?tail :instanceOf ?any.\r
-                }\r
                 FILTER NOT EXISTS {\r
                     ?other :partOf $this .\r
-                    FILTER(?other != ?tail)\r
+				    ?other :instanceOf ?init . # Allows (in theory) multiple inits\r
                 }\r
+                BIND (UUID() AS ?task) .\r
+                BIND (NOW() AS ?now) .\r
             }\r
         """ ;
             sh:prefixes : ] ;
@@ -1092,7 +1110,7 @@ declare:NotRespondedExistenceRule a sh:PropertyShape ;
             PREFIX declare: <http://infs.cit.tum.de/karibdis/declare/>\r
             SELECT $this ?a ?b (-1.0 AS ?value)\r
             WHERE {\r
-                $this :partOf ?case .\r
+                $this :partOf__hypothetical ?case .\r
                 $this :instanceOf__hypothetical ?b .\r
                 ?a (declare:not_responded_existence | ^declare:not_responded_existence) ?b . \r
                 FILTER EXISTS {\r
@@ -1112,7 +1130,7 @@ declare:PrecedenceRule a sh:PropertyShape ;
             PREFIX declare: <http://infs.cit.tum.de/karibdis/declare/>\r
             SELECT $this ?a ?b (-0.5 AS ?value)\r
             WHERE {\r
-                $this :partOf ?case .\r
+                $this :partOf__hypothetical ?case .\r
                 $this :instanceOf__hypothetical ?thisactivity .\r
                 ?a declare:precedence ?b .\r
                 FILTER NOT EXISTS {\r
@@ -1135,7 +1153,7 @@ declare:RespondedExistenceRule a sh:PropertyShape ;
             PREFIX declare: <http://infs.cit.tum.de/karibdis/declare/>\r
             SELECT $this ?a ?b (IF(STR(?thisactivity) = STR(?b), 0.3, -0.05) AS ?value)\r
             WHERE {\r
-                $this :partOf ?case .\r
+                $this :partOf__hypothetical ?case .\r
                 $this :instanceOf__hypothetical ?thisactivity .\r
                 ?atask :partOf ?case .\r
                 ?atask :instanceOf ?a .\r
@@ -1157,7 +1175,7 @@ declare:ResponseRule a sh:PropertyShape ;
             PREFIX declare: <http://infs.cit.tum.de/karibdis/declare/>\r
             SELECT $this ?a ?b (IF(STR(?thisactivity) = STR(?b), 0.3, -0.05) AS ?value)\r
             WHERE {\r
-                $this :partOf ?case .\r
+                $this :partOf__hypothetical ?case .\r
                 $this :instanceOf__hypothetical ?thisactivity .\r
                 \r
                 ?atask :partOf ?case .\r
@@ -1266,18 +1284,6 @@ rules:lastCompleted a sh:SPARQLFunction ;
             ?task :completedAt ?maxCompletedAt .\r
         }\r
         LIMIT 1\r
-    """ .
-
-rules:nexttask a sh:SPARQLFunction ;
-    sh:parameter [ sh:datatype :Case ;
-            sh:description "The case" ;
-            sh:path rules:op1 ] ;
-    sh:returnType :Task ;
-    sh:select """\r
-        SELECT (URI(CONCAT(STRBEFORE(str(?op1), "Case_"), "Task_", STRAFTER(str(?op1), "Case_"), "_", STR(COUNT(?c) + 1))) AS ?result)\r
-        WHERE {\r
-            OPTIONAL {?c :partOf ?op1. }\r
-        }\r
     """ .
 
 obo:IAO_0000115 a owl:AnnotationProperty ;
@@ -2224,34 +2230,14 @@ log:ProcessValue_SIRSCritTemperature a :ProcessValue,
     :dataType xsd:string .
 
 :hasDecisionInstanceQuery a rdf:Property ;
-    rdfs:comment "A SPARQL query that returns all decision instances of this decision type." ;
+    rdfs:comment "A SPARQL SELECT query that returns all decision instances of this decision type." ;
     rdfs:domain :DecisionType ;
     rdfs:range xsd:string .
 
 :hasDecisionOptionQuery a rdf:Property ;
-    rdfs:comment "A SPARQL query that returns all decision options of this decision type." ;
+    rdfs:comment "A SPARQL SELECT query that returns all decision options of this decision type." ;
     rdfs:domain :DecisionType ;
     rdfs:range xsd:string .
-
-rules:ExtendStaleCasesRule a sh:NodeShape ;
-    sh:condition rules:ExtendStaleCasesRule ;
-    sh:rule [ a sh:SPARQLRule ;
-            sh:construct """\r
-			CONSTRUCT {\r
-				?next :partOf $this .\r
-				?next rdf:type :Task .\r
-			} WHERE {\r
-                FILTER NOT EXISTS {\r
-                    ?task :partOf $this .\r
-                    FILTER NOT EXISTS { ?task :completedAt ?any }\r
-                }\r
-                FILTER NOT EXISTS {\r
-                    $this :closedAt ?anytime\r
-                }\r
-				BIND (rules:nexttask($this) AS ?next) .\r
-			}\r
-        """ ] ;
-    sh:targetClass :Case .
 
 obo:MONDO_0000001 a owl:Class ;
     rdfs:label "disease" ;
@@ -5505,16 +5491,6 @@ Sigosix""" ;
         default1:Neonatal_Sepsis_Biomarker,
         default1:Paediatric_Sepsis_Diagnostic_Biomarker .
 
-:DecisionType a owl:Class ;
-    rdfs:label "Decision Type" ;
-    rdfs:comment "A recurring decision that can be made in a process" ;
-    rdfs:subClassOf [ a owl:Restriction ;
-            owl:cardinality 1 ;
-            owl:onProperty :hasDecisionInstanceQuery ],
-        [ a owl:Restriction ;
-            owl:cardinality 1 ;
-            owl:onProperty :hasDecisionOptionQuery ] .
-
 default1:Diagnostic_Biomarker a owl:Class ;
     rdfs:label "Diagnostic Biomarker" ;
     default1:Synonyms "Diagnostic Biomarker" ;
@@ -5542,6 +5518,16 @@ WBC""" ;
     rdfs:subClassOf default1:Blood_Cell_Count,
         default1:Neonatal_Sepsis_Biomarker,
         default1:Paediatric_Sepsis_Diagnostic_Biomarker .
+
+:DecisionType a owl:Class ;
+    rdfs:label "Decision Type" ;
+    rdfs:comment "A recurring decision that can be made in a process" ;
+    rdfs:subClassOf [ a owl:Restriction ;
+            owl:cardinality 1 ;
+            owl:onProperty :hasDecisionInstanceQuery ],
+        [ a owl:Restriction ;
+            owl:cardinality 1 ;
+            owl:onProperty :hasDecisionOptionQuery ] .
 
 obo:MONDO_7770006 a owl:Class ;
     rdfs:label "disease by body system or component" ;

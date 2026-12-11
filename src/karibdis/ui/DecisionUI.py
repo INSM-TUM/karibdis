@@ -5,10 +5,15 @@ import reacton.ipyvuetify as v
 
 from ipywidgets.widgets.widget_string import LabelStyle
 
+from karibdis.ProcessKnowledgeGraph import ProcessKnowledgeGraph
 from karibdis.ui.ui_util import SelectionMenu
 from karibdis.utils import *
 
-
+def _decision_label(current_decision, context_case, pkg: ProcessKnowledgeGraph):
+    context_type = current_decision.decision_type
+    label_context = current_decision.bindings.get('activity', None) # TODO assumptions XXX
+    case_context = (f' for {pkg.label(context_case)}' if context_case else '')
+    return f'{pkg.label(context_type)}' + case_context + (f' {label_context}' if label_context else '')
 
 @reacton.component
 def DecisionUI(engine):
@@ -17,7 +22,8 @@ def DecisionUI(engine):
         set_decisions(list(engine.open_decisions()))
 
     def decision_label(decision):
-        return engine.pkg.label(decision.bindings.get('task', None)) # TODO assumptions XXX
+        context_case = decision.bindings.get('case', None) # TODO assumptions XXX
+        return _decision_label(decision, context_case, engine.pkg)  
 
     def make_decision_view(decision):
         return DecisionBody(engine, decision, reload)
@@ -40,16 +46,14 @@ def DecisionUI(engine):
 @reacton.component
 def DecisionBody(engine, current_decision, reload):
     context_case = current_decision.bindings.get('case', None) # TODO assumptions XXX
-    context_type = current_decision.decision_type
-    label_context = current_decision.bindings.get('activity', None) # TODO assumptions XXX
     with w.VBox(layout=w.Layout(overflow='scroll', height='60vh', width='100%')) as main:
         options, set_options = reacton.use_state([])
         reacton.use_effect(lambda: set_options(current_decision.get_top_k_results(20)), [current_decision])
-        v.CardTitle(children=f' {engine.pkg.label(context_type)}' + (f' for {engine.pkg.label(context_case)}' if context_case else '') + (f' {label_context}' if label_context else ''), layout=w.Layout(flex='0 0 auto'))
+        v.CardTitle(children=_decision_label(current_decision, context_case, engine.pkg), layout=w.Layout(flex='0 0 auto'))
 
         for score, option, reasoning in options:
             with w.VBox(layout=w.Layout(border='solid #FAFAFA', margin='0.2%', padding='0.1%', flex='0 0 auto')):  
-                v.Label(children=f'{", ".join([str(engine.pkg.label(v[-1])) for v in option[-1]])} ({score})', style=LabelStyle(font_weight='bold', width='100%')) # Could use option id bindings instead
+                v.Label(children=f'{", ".join([str(engine.pkg.label(option[0][v])) for v in sorted(option[0].keys())])} ({score})', style=LabelStyle(font_weight='bold', width='100%')) # Could use option id bindings instead
                 for reason in reasoning:
                     w.Label(value=f'- {reason}') # TODO: Add single scores?
                 w.Button(description='Confirm', on_click=lambda option=option: [engine.handle_decision(current_decision, option), reload()])
