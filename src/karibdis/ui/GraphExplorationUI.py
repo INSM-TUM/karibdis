@@ -8,7 +8,7 @@ import reacton.ipyvuetify as v
 from rdflib import Graph
 import threading
 
-from karibdis.ui.ui_util import QueryBox
+from karibdis.ui.ui_util import QueryBox, notify_on_error
 from karibdis.utils import *
 
 
@@ -31,15 +31,17 @@ def GraphExplorationUI(graph):
         copy_namespaces(_current_graph, graph)
         _current_graph += current_result or []
         set_current_graph(_current_graph)
-    reacton.use_effect(update_subgraph, [current_result])
+    reacton.use_effect(notify_on_error(update_subgraph, "Could not update subgraph"), [current_result])
 
     def do_reload():
         # TODO seems like duplicate of busy with
         set_reload(True)
-        run_query()
-        set_reload(False)
+        try:
+            run_query()
+        finally:
+            set_reload(False)
     # See https://github.com/widgetti/reacton/blob/f92d4709e9e981a10cc3ffcead116d78eb10adfe/docs/testing.md?plain=1#L83
-    reacton.use_side_effect(lambda : threading.Thread(target=do_reload).start(), [])
+    reacton.use_side_effect(lambda : threading.Thread(target=notify_on_error(do_reload, "Could not load graph")).start(), [])
 
     
     with w.VBox() as main:
@@ -55,7 +57,7 @@ def GraphExplorationUI(graph):
 
         if not reload:
             place_box()
-            w.Button(description="Reload Graph", on_click=lambda: do_reload())
+            w.Button(description="Reload Graph", on_click=notify_on_error(lambda: do_reload(), "Could not reload graph"))
         else:
             w.Label(value="Reloading...")
     return main

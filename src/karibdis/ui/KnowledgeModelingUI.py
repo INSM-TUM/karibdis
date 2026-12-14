@@ -9,7 +9,7 @@ import reacton.ipywidgets as w
 import reacton.ipyvuetify as v
 
 
-from karibdis.ui.ui_util import QueryBox, TextEditor, format_query
+from karibdis.ui.ui_util import QueryBox, TextEditor, format_query, notify_on_error
 from karibdis.ui.toast import toast
 
 
@@ -56,8 +56,10 @@ def ActiveImportUI(source, set_source, pkg):
 
     def be_busy_with(executable):
         set_processing(True)
-        executable()
-        set_processing(False)
+        try:
+            executable()
+        finally:
+            set_processing(False)
 
     def terminate():
         set_count(0)
@@ -96,14 +98,20 @@ def ActiveImportUI(source, set_source, pkg):
                     set_stage(ALIGN)
 
                 if importer is None:
-                    if source == TEXT:
-                        _importer = TextualImporter(pkg)
-                    elif source == EVENT_LOG:
-                        _importer = SimpleEventLogImporter(pkg)
-                    elif source == EXISTING_ONTOLOGY:
-                        _importer = ExistingOntologyImporter(pkg)
-                    else:
-                        raise ValueError(f'Unknown source {source}')
+                    try:
+                        if source == TEXT:
+                            _importer = TextualImporter(pkg)    
+                        elif source == EVENT_LOG:
+                            _importer = SimpleEventLogImporter(pkg)
+                        elif source == EXISTING_ONTOLOGY:
+                            _importer = ExistingOntologyImporter(pkg)
+                        else:
+                            raise ValueError(f'Unknown source {source}')
+                    except Exception as e:
+                        print(e)
+                        toast(f"Could not initialize importer from {source}: {e}", kind="error")
+                        set_source(None)
+                        return
                     set_importer(_importer)
                     print('Constructed Importer')
 
@@ -127,7 +135,7 @@ def ActiveImportUI(source, set_source, pkg):
             set_subtitle(f'Importing from {source}')
             ValidationView(importer, complete, set_stage)
         
-    w.Button(description="Cancel Knowledge Import", on_click=cancel, layout=w.Layout(flex='0 0 auto'))
+    w.Button(description="Cancel Knowledge Import", on_click=notify_on_error(cancel, "Could not cancel knowledge import"), layout=w.Layout(flex='0 0 auto'))
 
 @reacton.component
 def TextExtractionUI(importer, set_subtitle, be_busy_with, run_extraction):
@@ -140,8 +148,8 @@ def TextExtractionUI(importer, set_subtitle, be_busy_with, run_extraction):
 
     w.Textarea(value=text, on_value=set_text, rows=10, layout = ipywidgets.Layout(width='98%'))
     with w.HBox():
-        w.Button(description="Load Entities", on_click=lambda: run_extraction(lambda: importer.import_content_from_statement(text)))
-        w.Button(description="Load Rules", on_click=import_rules)
+        w.Button(description="Load Entities", on_click=notify_on_error(lambda: run_extraction(lambda: importer.import_content_from_statement(text)), "Could not load entities"))
+        w.Button(description="Load Rules", on_click=notify_on_error(import_rules, "Could not load rules"))
     # w.Button(description="Continue to alignment", on_click=) TODO allow import of multiple statements
 
         
@@ -189,7 +197,7 @@ def EventLogExtractionUI(importer, set_subtitle, be_busy_with, run_extraction):
             accept=','.join(supported_event_log_formats),
             on_accept=lambda **args: print(args),
             multiple=False,
-            on_value=upload
+            on_value=notify_on_error(upload, "Could not upload event log")
         )
     elif not done_with_columns:
         set_subtitle('Determine Column Imports')
@@ -248,7 +256,7 @@ def EventLogExtractionUI(importer, set_subtitle, be_busy_with, run_extraction):
                             value=alias,
                             on_value=lambda x, col=col: change_col_alias(col, x)
                         )
-                w.Button(description="Load Entities", on_click=complete_column_import)
+                w.Button(description="Load Entities", on_click=notify_on_error(complete_column_import, "Could not load entities"))
         else:
             set_dirty(False) # Force Reload
     else:
@@ -298,7 +306,7 @@ def DiscoveryUI(importer, log, run_extraction):
             on_v_model=set_allowed_templates,
         )
         
-        w.Button(description="Discover", on_click=discover)
+        w.Button(description="Discover", on_click=notify_on_error(discover, "Could not discover constraints"))
     else:
         for relation in allowed_templates:
             x = declare.get(relation, dict())
@@ -309,8 +317,8 @@ def DiscoveryUI(importer, log, run_extraction):
                     v.Label(children= f'{relations}', disabled=not data)
                 #w.Label(value=f'\t{relations} : {data}')
         with w.HBox():
-            w.Button(description="Load Constraints", on_click=lambda: run_extraction(lambda: importer.import_declare(declare))) 
-            w.Button(description="Adapt Parameters", on_click=lambda: set_declare(None))  
+            w.Button(description="Load Constraints", on_click=notify_on_error(lambda: run_extraction(lambda: importer.import_declare(declare)), "Could not load constraints")) 
+            w.Button(description="Adapt Parameters", on_click=notify_on_error(lambda: set_declare(None), "Could not adapt parameters"))  
 
 @reacton.component
 def ExistingOntologyExtractionUI(importer, set_subtitle, be_busy_with, run_extraction):
@@ -331,10 +339,10 @@ def ExistingOntologyExtractionUI(importer, set_subtitle, be_busy_with, run_extra
             accept='.ttl',
             on_accept=lambda **args: print(args),
             multiple=False,
-            on_value=upload
+            on_value=notify_on_error(upload, "Could not upload ontology")
         )
 
-        w.Button(description='Load from URL', on_click=lambda: set_prompt_url(True))
+        w.Button(description='Load from URL', on_click=notify_on_error(lambda: set_prompt_url(True), "Could not load ontology from URL"))
     else:
         url, set_url = reacton.use_state('')
         
@@ -344,8 +352,10 @@ def ExistingOntologyExtractionUI(importer, set_subtitle, be_busy_with, run_extra
                 try:
                     graph.parse(url, format=format)
                     break
-                except:
+                except Exception:
                     continue
+            else: 
+                raise ValueError(f"Could not parse ontology from {url}")
             set_ontology(graph)
 
         w.Text(
@@ -354,7 +364,7 @@ def ExistingOntologyExtractionUI(importer, set_subtitle, be_busy_with, run_extra
             on_value=set_url,
             layout=ipywidgets.Layout(width='80%')
         )
-        w.Button(description='Load', on_click=lambda : load_from_url(url))
+        w.Button(description='Load', on_click=notify_on_error(lambda : load_from_url(url), "Could not load ontology from this URL"))
 
 # =========================== SHARED UI ===========================
 @reacton.component
@@ -376,14 +386,16 @@ def QueryView(graph, be_busy_with, initial_query=None, callback_accept=None):
                     print('Ontology successfully queried.')
 
                 label = w.Label(value = f'You are about to load {current_result_size} tuples. Adapt the query if appropriate.')
-                button_accept = w.Button(description='Load Data', on_click=accept)
+                button_accept = w.Button(description='Load Data', on_click=notify_on_error(accept, "Could not load data"))
 
             else:
                 def edit(b=None):
                     button_edit.disabled = True
-                    run_query()
-                    button_edit.disabled = False
-                button_edit = w.Button(description='Test Query', on_click=lambda : be_busy_with(edit))
+                    try:
+                        run_query()
+                    finally:
+                        button_edit.disabled = False
+                button_edit = w.Button(description='Test Query', on_click=notify_on_error(lambda : be_busy_with(edit), "Could not test query"))
 
         # TODO one initial edit
 
@@ -398,7 +410,7 @@ def AlignmentUI(importer, set_stage, be_busy_with):
         set_stage(VALIDATE)
     with w.VBox() as main:
         AlignmentView(importer, alignment, apply_alignment)
-        w.Button(description="Automated Alignment", on_click=lambda: be_busy_with(lambda: set_alignment(importer.determine_alignment())))  
+        w.Button(description="Automated Alignment", on_click=notify_on_error(lambda: be_busy_with(lambda: set_alignment(importer.determine_alignment())), "Error in determining alignment"))  
     return main
 
 @reacton.component
@@ -431,7 +443,7 @@ def ValidationView(importer, callback_done, set_stage=None):
         editing, set_editing = reacton.use_state(False)
         if not editing:
             with w.HBox():
-                w.Button(description='Accept', on_click=callback_done)
+                w.Button(description='Accept', on_click=notify_on_error(callback_done, "Unexpected error in accepting knowledge"))
                 w.Button(description='Edit', on_click=lambda: set_editing(True))
                 if set_stage is not None:
                     w.Button(description='Go back to Alignment', on_click=lambda: set_stage(ALIGN))
@@ -441,8 +453,12 @@ def ValidationView(importer, callback_done, set_stage=None):
             elif len(importer.addition_graph.all_nodes()) > 600:
                 w.Label(value=f'Too many nodes ({len(importer.addition_graph.all_nodes())}) to visualize.')
             else:
-                graph = visualize_addition_graph(importer)
-                display(graph)
+                try:
+                    graph = visualize_addition_graph(importer)
+                    display(graph)
+                except Exception as e:
+                    print(e)
+                    toast(f"Could not visualize imported knowledge: {e}", kind="error")
         else:
             TextEditor(importer, importer.serialize(format='ttl'), set_editing)
     return main

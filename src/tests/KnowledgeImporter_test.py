@@ -280,3 +280,5 @@ class TestSimpleEventLogImporter:
         register = URIRef(EX + 'Activity_Register')
         assert (register, init, register) in csv_graph
         assert set(csv_graph) == set(xes_graph)
+
+    
