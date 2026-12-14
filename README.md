@@ -55,6 +55,29 @@ pkg = app.system.pkg # Get process knowledge graph object
 ```
 
 
+## Running the Application using Docker
+Alternatively, e.g., if creating local virtual environments is not feasible, Karibdis can be run using Docker. 
+
+### Getting the Image
+#### Option A: Build Image Locally
+You can build the image locally by following the cloning instructions above and running
+``` bash
+docker build -t karibdis .
+```
+
+#### Option B: Get Image from GitHub Release
+You can pull the image from the GitHub Container Registry (GHCR), by executing
+``` bash
+TBD
+```
+
+### Running the Image
+To run the Docker image, execute
+``` bash
+docker run -it -p 8866:8866 karibdis
+```
+Karibdis is then available under [localhost:8866](http://localhost:8866/). 
+
 
 ## Publications
 As the prototype is a result of our research work, please consider our related publications for deeper background information. <br>
