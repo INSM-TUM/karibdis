@@ -68,8 +68,9 @@ docker build -t karibdis .
 #### Option B: Get Image from GitHub Release
 You can pull the image from the GitHub Container Registry (GHCR), by executing
 ``` bash
-TBD
+docker pull ghcr.io/insm-tum/karibdis:<version>
 ```
+Go to the (Packages)[https://github.com/INSM-TUM/karibdis/pkgs/container/karibdis] page to get the current version id.  
 
 ### Running the Image
 To run the Docker image, execute
